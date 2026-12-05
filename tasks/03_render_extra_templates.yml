@@ -19,4 +19,5 @@
   loop_control:
     loop_var: extra_template
     label: "{{ extra_template.dest }}"
+  register: app_compose_extra_rendered
   become: true

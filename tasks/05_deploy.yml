@@ -5,6 +5,7 @@
     project_name: "{{ app_compose_project_name }}"
     pull: "{{ app_compose_pull_policy }}"
     remove_orphans: true
+    recreate: "{{ 'always' if app_compose_config_changed else 'auto' }}"
     wait: true
     wait_timeout: "{{ app_compose_wait_timeout }}"
   become: true

@@ -23,5 +23,6 @@
     mode: "0600"
   vars:
     app_compose_merged_env: "{{ app_compose_env_vars | combine(app_compose_secrets) }}"
+  register: app_compose_env_rendered
   no_log: true
   become: true

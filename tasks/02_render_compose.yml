@@ -4,4 +4,5 @@
     src: "{{ app_compose_source_compose_file }}"
     dest: "{{ app_compose_dir }}/compose.yml"
     mode: "0640"
+  register: app_compose_compose_rendered
   become: true
