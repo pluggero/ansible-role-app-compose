@@ -6,3 +6,11 @@
 - name: Roll back application environment file
   ansible.builtin.include_tasks: noauto_env_rollback.yml
   when: app_compose_rollback
+
+- name: Determine whether rendered config changed this run
+  ansible.builtin.set_fact:
+    app_compose_config_changed: >-
+      {{ app_compose_compose_rendered.changed
+         or (app_compose_extra_rendered.results | default([]) | selectattr('changed') | list | length > 0)
+         or app_compose_env_rendered.changed | default(false)
+         or app_compose_rollback }}
