@@ -48,7 +48,7 @@ jobs:
       matrix:
         include:
           - vagrant_box: debian12
-            vagrant_box_version: "2026.11.22"
+            vagrant_box_version: "2026.11.29"
           - vagrant_box: archlinux
             vagrant_box_version: "2026.11.22"
     env:
