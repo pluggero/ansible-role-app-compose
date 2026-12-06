@@ -50,7 +50,7 @@ jobs:
           - vagrant_box: debian12
             vagrant_box_version: "2026.11.22"
           - vagrant_box: archlinux
-            vagrant_box_version: "2026.11.22"
+            vagrant_box_version: "2026.11.29"
     env:
       VBOX_VERSION: "7.2.22"
       VBOX_DEB_DISTRO: "Ubuntu"
