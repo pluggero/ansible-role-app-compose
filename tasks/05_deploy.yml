@@ -9,3 +9,4 @@
     wait: true
     wait_timeout: "{{ app_compose_wait_timeout }}"
   become: true
+  when: not (ansible_check_mode and app_compose_config_changed)
