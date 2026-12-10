@@ -7,3 +7,8 @@ app_compose_extra_files:
   - src: "{{ playbook_dir }}/static_dir/"
     dest: "static/dir/"
     mode: "0640"
+  - content: "{{ app_compose_test_content_marker }}"
+    dest: "secrets/token"
+    owner: "65534"
+    mode: "0400"
+    secret: true

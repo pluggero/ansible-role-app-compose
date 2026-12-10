@@ -85,14 +85,22 @@ argument_specs:
           Static files or directories copied verbatim (no Jinja) into
           app_compose_dir, e.g. Prometheus rules, Go templates, dashboard
           JSON or certificates. Each entry's dest is relative to
-          app_compose_dir.
+          app_compose_dir. Exactly one of src or content per entry.
+        mutually_exclusive:
+          - [src, content]
+        required_one_of:
+          - [src, content]
         options:
           src:
             type: path
-            required: true
             description: >-
               File or directory on the controller. A trailing '/' copies the
               directory's contents (ansible.builtin.copy semantics).
+          content:
+            type: str
+            description: >-
+              String written to dest as a single file, e.g. a Vault value for
+              a Compose file-based secret. dest must not end with '/'.
           dest:
             type: path
             required: true

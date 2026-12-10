@@ -2,6 +2,9 @@
 - name: Verify
   hosts: all
 
+  vars_files:
+    - ../../vars/molecule.yml
+
   vars:
     ansible_user: ansible
     ansible_password: ansible
@@ -64,6 +67,7 @@
         - static/dir/sub
         - static/dir/sub/b.txt
         - secret/app.conf
+        - secrets/token
       register: app_compose_verify_extra_files
       become: true
 
@@ -80,6 +84,10 @@
           - app_compose_verify_stats['static/dir/sub/b.txt'].exists
           - app_compose_verify_stats['secret/app.conf'].uid == 65534
           - app_compose_verify_stats['secret/app.conf'].mode == '0600'
+          # Checksum comparison keeps the secret content out of the output.
+          - app_compose_verify_stats['secrets/token'].checksum == app_compose_test_content_marker | ansible.builtin.hash('sha1')
+          - app_compose_verify_stats['secrets/token'].uid == 65534
+          - app_compose_verify_stats['secrets/token'].mode == '0400'
         fail_msg: "Extra files are missing, altered, or have unexpected ownership/permissions."
 
 - name: Verify input validation

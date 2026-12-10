@@ -6,10 +6,11 @@ __app_compose_reserved_dests:
   - .env
   - .env.previous
 
-# Normalised dests, for the duplicate check.
-__app_compose_extra_dests: >-
-  {{ (app_compose_extra_templates + app_compose_extra_files)
-     | map(attribute='dest') | map('ansible.builtin.normpath') | list }}
+__app_compose_extra_items: "{{ app_compose_extra_templates + app_compose_extra_files }}"
+
+# Plain strings; safe to loop over without exposing item content.
+__app_compose_extra_dests: "{{ __app_compose_extra_items | map(attribute='dest') | list }}"
+__app_compose_extra_dests_normalized: "{{ __app_compose_extra_dests | map('ansible.builtin.normpath') | list }}"
 
 # Secret/plain split; 00_validate ensures `secret` is a bool.
 __app_compose_extra_templates_secret: >-
@@ -23,3 +24,5 @@ __app_compose_extra_files_secret: >-
      | selectattr('secret', 'defined') | selectattr('secret', 'sameas', true) | list }}
 __app_compose_extra_files_plain: >-
   {{ app_compose_extra_files | reject('in', __app_compose_extra_files_secret) | list }}
+
+__app_compose_extra_secret_items: "{{ __app_compose_extra_templates_secret + __app_compose_extra_files_secret }}"

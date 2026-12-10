@@ -1,0 +1,36 @@
+---
+- name: Get container ID before change ({{ app_compose_test_change }})
+  ansible.builtin.command: docker compose -p demo-app ps -q
+  register: app_compose_test_container_before
+  changed_when: false
+  become: true
+
+- name: Load changed vars ({{ app_compose_test_change }})
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/{{ app_compose_test_change }}"
+
+- name: Apply role with change ({{ app_compose_test_change }})
+  ansible.builtin.include_role:
+    name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+
+- name: Get container ID after change ({{ app_compose_test_change }})
+  ansible.builtin.command: docker compose -p demo-app ps -q
+  register: app_compose_test_container_after
+  changed_when: false
+  become: true
+
+- name: Assert change recreated the stack ({{ app_compose_test_change }})
+  ansible.builtin.assert:
+    that:
+      - app_compose_config_changed | bool
+      - app_compose_test_container_after.stdout | length > 0
+      - app_compose_test_container_after.stdout != app_compose_test_container_before.stdout
+    fail_msg: "{{ app_compose_test_change }} did not set app_compose_config_changed or recreate the stack."
+
+- name: Restore original vars ({{ app_compose_test_change }})
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../../vars/molecule.yml"
+
+- name: Restore original state ({{ app_compose_test_change }})
+  ansible.builtin.include_role:
+    name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"

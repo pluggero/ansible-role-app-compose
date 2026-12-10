@@ -7,8 +7,11 @@
 # own compose source file instead.
 app_compose_test_image: "nginx:1.27-alpine"
 
-# Test-fixture-only: unique marker that must never appear in Ansible output.
+# Test-fixture-only: plain (unmasked) markers that must never appear in output.
 app_compose_test_secret_marker: "APPCOMPOSE-SECRET-MARKER-3f9a1c7e"
+app_compose_test_secret_marker_changed: "APPCOMPOSE-SECRET-MARKER-changed-8d2e4b6a"
+app_compose_test_content_marker: "APPCOMPOSE-CONTENT-MARKER-5b7d2f91"
+app_compose_test_content_marker_changed: "APPCOMPOSE-CONTENT-MARKER-changed-c4e1a83d"
 
 # --- app_compose_* variables under test ---
 app_compose_app_name: demo-app
@@ -33,6 +36,11 @@ app_compose_extra_files:
   - src: "{{ playbook_dir }}/static_dir/"
     dest: "static/dir/"
     mode: "0640"
+  - content: "{{ app_compose_test_content_marker }}"
+    dest: "secrets/token"
+    owner: "65534"
+    mode: "0400"
+    secret: true
 # "always" would always report changed, failing idempotence.
 app_compose_pull_policy: missing
 app_compose_wait_timeout: 60

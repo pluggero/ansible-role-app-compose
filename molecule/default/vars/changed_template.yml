@@ -1,0 +1,3 @@
+---
+# side_effect.yml overrides: changes the secret template.
+app_compose_test_secret_marker: "{{ app_compose_test_secret_marker_changed }}"

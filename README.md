@@ -44,7 +44,7 @@ Available variables are listed below, along with default values (see
 | `app_compose_dir` | `/opt/{{ app_compose_app_name }}` | Deploy directory on the target host. |
 | `app_compose_env_vars` | `{}` | Plain (non-secret) key/value pairs merged into `.env`. |
 | `app_compose_extra_templates` | `[]` | List of `{src, dest, mode}`. Each `dest` is relative to `app_compose_dir`. Lets a caller add e.g. a reverse-proxy config without this role knowing anything about reverse proxies. |
-| `app_compose_extra_files` | `[]` | List of `{src, dest, mode}`, copied without Jinja. `src` ending in `/` copies a directory's contents. |
+| `app_compose_extra_files` | `[]` | List of `{src or content, dest, mode}`, copied without Jinja. `src` ending in `/` copies a directory; `content` writes one file. |
 | `owner` / `group` (item key) | root | Owner/group name or numeric ID string, e.g. `"65534"`. Both lists. |
 | `secret` (item key) | `false` | Hide content from all output. Needs a mode without "other" access. Both lists. |
 | `app_compose_rollback` | `false` | Roll back `.env` to the previous deploy instead of rendering a new one. See [Rollback](#rollback). |
@@ -107,6 +107,21 @@ app_compose_extra_files:
     dest: grafana/dashboards/
     mode: "0640"
 ```
+
+Compose file-based secret for a read-only, non-root container:
+
+```yaml
+app_compose_extra_files:
+  - content: "{{ vault_api_token }}"
+    dest: secrets/api_token
+    owner: "65534"
+    mode: "0400"
+    secret: true
+# compose.yml: services.app: {user: "65534", read_only: true, secrets: [api_token]}
+#              secrets: {api_token: {file: ./secrets/api_token}}
+```
+
+Environment-sourced secrets don't work here: Compose rejects them for `read_only` services.
 
 ## Security
 
