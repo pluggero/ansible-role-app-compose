@@ -1,0 +1,3 @@
+---
+# side_effect.yml overrides: changes the secret content file.
+app_compose_test_content_marker: "{{ app_compose_test_content_marker_changed }}"

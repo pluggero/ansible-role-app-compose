@@ -1,60 +1,88 @@
 ---
-# Messages reference only dest and mode, never content.
+# Loop only over dests: loop results expose items, which may hold secret content.
 
 - name: Validate extra item dest stays inside app_compose_dir
   ansible.builtin.assert:
     that:
-      - extra_item.dest is not ansible.builtin.abs
-      - "'..' not in extra_item.dest.split('/')"
-    fail_msg: "dest '{{ extra_item.dest }}' must be relative: no leading '/' and no '..' component."
+      - extra_dest is not ansible.builtin.abs
+      - "'..' not in extra_dest.split('/')"
+    fail_msg: "dest '{{ extra_dest }}' must be relative: no leading '/' and no '..' component."
     quiet: true
-  loop: "{{ app_compose_extra_templates + app_compose_extra_files }}"
+  loop: "{{ __app_compose_extra_dests }}"
   loop_control:
-    loop_var: extra_item
-    label: "{{ extra_item.dest }}"
+    loop_var: extra_dest
 
 - name: Validate extra item dest is not managed by the role
   ansible.builtin.assert:
     that:
-      - extra_item.dest | ansible.builtin.normpath not in __app_compose_reserved_dests + ['.']
-    fail_msg: "dest '{{ extra_item.dest }}' is reserved: compose.yml, .env and .env.previous are managed by the role."
+      - extra_dest | ansible.builtin.normpath not in __app_compose_reserved_dests + ['.']
+    fail_msg: "dest '{{ extra_dest }}' is reserved: compose.yml, .env and .env.previous are managed by the role."
     quiet: true
-  loop: "{{ app_compose_extra_templates + app_compose_extra_files }}"
+  loop: "{{ __app_compose_extra_dests }}"
   loop_control:
-    loop_var: extra_item
-    label: "{{ extra_item.dest }}"
+    loop_var: extra_dest
 
 - name: Validate extra item dest is unique across both lists
   ansible.builtin.assert:
     that:
-      - __app_compose_extra_dests | select('equalto', extra_item.dest | ansible.builtin.normpath) | list | length == 1
-    fail_msg: "dest '{{ extra_item.dest }}' is used more than once in app_compose_extra_templates/app_compose_extra_files."
+      - __app_compose_extra_dests_normalized | select('equalto', extra_dest | ansible.builtin.normpath) | list | length == 1
+    fail_msg: "dest '{{ extra_dest }}' is used more than once in app_compose_extra_templates/app_compose_extra_files."
     quiet: true
-  loop: "{{ app_compose_extra_templates + app_compose_extra_files }}"
+  loop: "{{ __app_compose_extra_dests }}"
   loop_control:
-    loop_var: extra_item
-    label: "{{ extra_item.dest }}"
+    loop_var: extra_dest
 
 - name: Validate extra item secret flag is a boolean
+  vars:
+    app_compose_invalid_dests: >-
+      {{ __app_compose_extra_items | selectattr('secret', 'defined')
+         | rejectattr('secret', 'boolean') | map(attribute='dest') | list }}
   ansible.builtin.assert:
-    that:
-      - extra_item.secret is not defined or extra_item.secret is boolean
-    fail_msg: "secret for dest '{{ extra_item.dest }}' must be a boolean (true/false)."
+    that: app_compose_invalid_dests | length == 0
+    fail_msg: "secret for dest '{{ app_compose_invalid_dests | join(\"', '\") }}' must be a boolean (true/false)."
     quiet: true
-  loop: "{{ app_compose_extra_templates + app_compose_extra_files }}"
-  loop_control:
-    loop_var: extra_item
-    label: "{{ extra_item.dest }}"
 
 # Unquoted YAML modes are ints and fail here on purpose.
 - name: Validate secret extra item mode grants no access to others
+  vars:
+    app_compose_invalid_dests: >-
+      {{ (__app_compose_extra_secret_items | rejectattr('mode', 'string')
+          + __app_compose_extra_secret_items | selectattr('mode', 'string') | rejectattr('mode', 'match', '^0?[0-7]{2}0$'))
+         | map(attribute='dest') | list }}
   ansible.builtin.assert:
-    that:
-      - extra_item.mode is string
-      - extra_item.mode is match('^0?[0-7]{2}0$')
-    fail_msg: "dest '{{ extra_item.dest }}' is secret: mode must be a quoted octal without 'other' access, e.g. \"0600\" or \"0640\"."
+    that: app_compose_invalid_dests | length == 0
+    fail_msg: >-
+      dest '{{ app_compose_invalid_dests | join("', '") }}' is secret: mode must be a quoted octal
+      without 'other' access, e.g. "0600" or "0400".
     quiet: true
-  loop: "{{ __app_compose_extra_templates_secret + __app_compose_extra_files_secret }}"
-  loop_control:
-    loop_var: extra_item
-    label: "{{ extra_item.dest }}"
+
+- name: Validate extra file has exactly one of src or content
+  vars:
+    app_compose_invalid_dests: >-
+      {{ (app_compose_extra_files | selectattr('src', 'defined') | selectattr('content', 'defined')
+          + app_compose_extra_files | rejectattr('src', 'defined') | rejectattr('content', 'defined'))
+         | map(attribute='dest') | list }}
+  ansible.builtin.assert:
+    that: app_compose_invalid_dests | length == 0
+    fail_msg: "dest '{{ app_compose_invalid_dests | join(\"', '\") }}' needs exactly one of src or content."
+    quiet: true
+
+- name: Validate extra file content is a string
+  vars:
+    app_compose_invalid_dests: >-
+      {{ app_compose_extra_files | selectattr('content', 'defined')
+         | rejectattr('content', 'string') | map(attribute='dest') | list }}
+  ansible.builtin.assert:
+    that: app_compose_invalid_dests | length == 0
+    fail_msg: "content for dest '{{ app_compose_invalid_dests | join(\"', '\") }}' must be a string."
+    quiet: true
+
+- name: Validate extra file content targets a single file
+  vars:
+    app_compose_invalid_dests: >-
+      {{ app_compose_extra_files | selectattr('content', 'defined')
+         | selectattr('dest', 'search', '/$') | map(attribute='dest') | list }}
+  ansible.builtin.assert:
+    that: app_compose_invalid_dests | length == 0
+    fail_msg: "dest '{{ app_compose_invalid_dests | join(\"', '\") }}' must not end with '/' when content is set."
+    quiet: true

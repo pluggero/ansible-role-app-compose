@@ -14,6 +14,7 @@
         path: "/opt/demo-app/{{ item }}"
       loop:
         - secret/app.conf
+        - secrets/token
         - static/rules.conf
       register: app_compose_test_before
       become: true
@@ -26,7 +27,11 @@
     - ../../vars/molecule.yml
 
   vars:
-    app_compose_test_changed_marker: "APPCOMPOSE-SECRET-MARKER-changed-8d2e4b6a"
+    app_compose_test_markers:
+      - "{{ app_compose_test_secret_marker }}"
+      - "{{ app_compose_test_secret_marker_changed }}"
+      - "{{ app_compose_test_content_marker }}"
+      - "{{ app_compose_test_content_marker_changed }}"
     app_compose_test_nested_playbook:
       - ansible-playbook
       - -i
@@ -38,7 +43,9 @@
       - -e
       - "@{{ playbook_dir }}/vars/changed.yml"
       - -e
-      - "app_compose_test_secret_marker={{ app_compose_test_changed_marker }}"
+      - "@{{ playbook_dir }}/vars/changed_template.yml"
+      - -e
+      - "@{{ playbook_dir }}/vars/changed_content.yml"
 
   tasks:
     # Nested runs capture the full output so it can be searched for markers.
@@ -61,10 +68,7 @@
       ansible.builtin.assert:
         that:
           - item.rc == 0
-          - app_compose_test_secret_marker not in item.stdout
-          - app_compose_test_secret_marker not in item.stderr
-          - app_compose_test_changed_marker not in item.stdout
-          - app_compose_test_changed_marker not in item.stderr
+          - app_compose_test_markers | select('in', item.stdout ~ item.stderr) | list | length == 0
         fail_msg: "Nested converge '{{ item.item.name }}' failed or printed a secret marker."
         quiet: true
       loop: "{{ app_compose_test_nested.results }}"
@@ -95,6 +99,7 @@
         path: "/opt/demo-app/{{ item }}"
       loop:
         - secret/app.conf
+        - secrets/token
         - static/rules.conf
       register: app_compose_test_after
       become: true
@@ -106,38 +111,10 @@
             == (app_compose_test_after.results | map(attribute='stat.checksum') | list)
         fail_msg: "Files differ from their converged state after the check-mode and restore runs."
 
-    - name: Get container ID before changing an extra file
-      ansible.builtin.command: docker compose -p demo-app ps -q
-      register: app_compose_test_container_before
-      changed_when: false
-      become: true
-
-    - name: Load vars with a changed extra file
-      ansible.builtin.include_vars:
-        file: vars/changed.yml
-
-    - name: Apply role with the changed extra file
-      ansible.builtin.include_role:
-        name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
-
-    - name: Get container ID after changing an extra file
-      ansible.builtin.command: docker compose -p demo-app ps -q
-      register: app_compose_test_container_after
-      changed_when: false
-      become: true
-
-    - name: Assert extra file change recreated the stack
-      ansible.builtin.assert:
-        that:
-          - app_compose_config_changed | bool
-          - app_compose_test_container_after.stdout | length > 0
-          - app_compose_test_container_after.stdout != app_compose_test_container_before.stdout
-        fail_msg: "Changing an extra file did not set app_compose_config_changed or recreate the stack."
-
-    - name: Restore original vars
-      ansible.builtin.include_vars:
-        file: ../../vars/molecule.yml
-
-    - name: Restore original extra files
-      ansible.builtin.include_role:
-        name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+    - name: Verify each change recreates the stack
+      ansible.builtin.include_tasks: tasks/change_detection.yml
+      loop:
+        - vars/changed.yml
+        - vars/changed_content.yml
+      loop_control:
+        loop_var: app_compose_test_change

@@ -29,6 +29,22 @@
         templates: [{src: unused, dest: secret.conf, mode: "0644", secret: true}]
         files: []
         expected: "is secret"
+      - name: both src and content
+        templates: []
+        files: [{src: unused, content: x, dest: both.conf, mode: "0640"}]
+        expected: "needs exactly one of src or content"
+      - name: neither src nor content
+        templates: []
+        files: [{dest: neither.conf, mode: "0640"}]
+        expected: "needs exactly one of src or content"
+      - name: content with directory dest
+        templates: []
+        files: [{content: x, dest: conf/, mode: "0640"}]
+        expected: "must not end with '/'"
+      - name: non-string content
+        templates: []
+        files: [{content: 42, dest: number.conf, mode: "0640"}]
+        expected: "must be a string"
 
   tasks:
     - name: Run each validation case
