@@ -32,7 +32,8 @@ argument_specs:
         default: "/opt/{{ app_compose_app_name }}"
         description: >-
           Directory on the target host where compose.yml, .env, and any
-          extra templates are rendered, and from which the stack is deployed.
+          extra templates and files are placed, and from which the stack is
+          deployed.
       app_compose_env_vars:
         type: dict
         default: {}
@@ -60,6 +61,62 @@ argument_specs:
             type: str
             required: true
             description: File mode to apply to the rendered destination file.
+          owner:
+            type: str
+            description: >-
+              Owner name or numeric UID (e.g. "65534"). Must already exist or
+              be numeric; the role creates no users. Defaults to root.
+          group:
+            type: str
+            description: >-
+              Group name or numeric GID. Must already exist or be numeric; the
+              role creates no groups. Defaults to root.
+          secret:
+            type: bool
+            default: false
+            description: >-
+              Hide content from all output (no_log, no diff). Requires a
+              mode without "other" access, e.g. "0600".
+      app_compose_extra_files:
+        type: list
+        elements: dict
+        default: []
+        description: >-
+          Static files or directories copied verbatim (no Jinja) into
+          app_compose_dir, e.g. Prometheus rules, Go templates, dashboard
+          JSON or certificates. Each entry's dest is relative to
+          app_compose_dir.
+        options:
+          src:
+            type: path
+            required: true
+            description: >-
+              File or directory on the controller. A trailing '/' copies the
+              directory's contents (ansible.builtin.copy semantics).
+          dest:
+            type: path
+            required: true
+            description: Destination path, relative to app_compose_dir.
+          mode:
+            type: str
+            required: true
+            description: File mode to apply to the copied files.
+          owner:
+            type: str
+            description: >-
+              Owner name or numeric UID (e.g. "65534"). Must already exist or
+              be numeric; the role creates no users. Defaults to root.
+          group:
+            type: str
+            description: >-
+              Group name or numeric GID. Must already exist or be numeric; the
+              role creates no groups. Defaults to root.
+          secret:
+            type: bool
+            default: false
+            description: >-
+              Hide content from all output (no_log, no diff). Requires a
+              mode without "other" access, e.g. "0600".
       app_compose_rollback:
         type: bool
         default: false

@@ -22,3 +22,4 @@ provisioner:
       summary_only: true
   playbooks:
     converge: ${MOLECULE_PLAYBOOK:-converge.yml}
+    side_effect: side_effect.yml

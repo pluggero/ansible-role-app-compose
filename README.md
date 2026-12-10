@@ -44,6 +44,9 @@ Available variables are listed below, along with default values (see
 | `app_compose_dir` | `/opt/{{ app_compose_app_name }}` | Deploy directory on the target host. |
 | `app_compose_env_vars` | `{}` | Plain (non-secret) key/value pairs merged into `.env`. |
 | `app_compose_extra_templates` | `[]` | List of `{src, dest, mode}`. Each `dest` is relative to `app_compose_dir`. Lets a caller add e.g. a reverse-proxy config without this role knowing anything about reverse proxies. |
+| `app_compose_extra_files` | `[]` | List of `{src, dest, mode}`, copied without Jinja. `src` ending in `/` copies a directory's contents. |
+| `owner` / `group` (item key) | root | Owner/group name or numeric ID string, e.g. `"65534"`. Both lists. |
+| `secret` (item key) | `false` | Hide content from all output. Needs a mode without "other" access. Both lists. |
 | `app_compose_rollback` | `false` | Roll back `.env` to the previous deploy instead of rendering a new one. See [Rollback](#rollback). |
 | `app_compose_pull_policy` | `always` | One of `always`, `missing`, `never`, `build`. Passed to `docker_compose_v2`'s `pull`. |
 | `app_compose_wait_timeout` | `120` | Seconds to wait for the stack to report healthy. |
@@ -80,6 +83,41 @@ app_compose_secrets:
             mode: "0640"
 ```
 
+Non-root container reading a secret file:
+
+```yaml
+app_compose_extra_templates:
+  - src: files/myapp/credentials.conf.j2
+    dest: secrets/credentials.conf
+    owner: "65534"  # container UID
+    mode: "0600"
+    secret: true
+# compose.yml: user: "65534:65534"
+#   volumes: ["./secrets/credentials.conf:/run/secrets/credentials.conf:ro"]
+```
+
+Static files without templating:
+
+```yaml
+app_compose_extra_files:
+  - src: files/prometheus/rules.yml
+    dest: prometheus/rules.yml
+    mode: "0640"
+  - src: files/grafana/dashboards/
+    dest: grafana/dashboards/
+    mode: "0640"
+```
+
+## Security
+
+- **Secrets:** `secret: true` items use `no_log` and `diff: false`; content never appears in any output. Mode must be a quoted octal without "other" access, e.g. `"0600"`.
+- **Ownership:** root unless `owner`/`group` is set. The role creates no users or groups; the caller provides them. Parent directories stay root `0750`.
+- **Paths:** `dest` must be relative, without `..`, not `compose.yml`/`.env`/`.env.previous`, and unique across both lists.
+
+## Limitations
+
+- Files removed from the lists are not deleted on the host; any file change recreates the whole stack.
+
 ## Rollback
 
 Set `app_compose_rollback: true` to skip rendering a new `.env` and instead
@@ -105,7 +143,7 @@ Notes:
   deploy normally at least once first.
 - The swap is a true toggle: running with `app_compose_rollback: true` twice
   in a row swaps back to the config you just rolled back from.
-- `compose.yml` and any `app_compose_extra_templates` are still re-rendered
+- `compose.yml`, `app_compose_extra_templates` and `app_compose_extra_files` are still deployed
   during a rollback run; only `.env` handling changes.
 
 ## License

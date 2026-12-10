@@ -1,0 +1,25 @@
+---
+# Role-internal, derived from the public variables.
+
+__app_compose_reserved_dests:
+  - compose.yml
+  - .env
+  - .env.previous
+
+# Normalised dests, for the duplicate check.
+__app_compose_extra_dests: >-
+  {{ (app_compose_extra_templates + app_compose_extra_files)
+     | map(attribute='dest') | map('ansible.builtin.normpath') | list }}
+
+# Secret/plain split; 00_validate ensures `secret` is a bool.
+__app_compose_extra_templates_secret: >-
+  {{ app_compose_extra_templates
+     | selectattr('secret', 'defined') | selectattr('secret', 'sameas', true) | list }}
+__app_compose_extra_templates_plain: >-
+  {{ app_compose_extra_templates | reject('in', __app_compose_extra_templates_secret) | list }}
+
+__app_compose_extra_files_secret: >-
+  {{ app_compose_extra_files
+     | selectattr('secret', 'defined') | selectattr('secret', 'sameas', true) | list }}
+__app_compose_extra_files_plain: >-
+  {{ app_compose_extra_files | reject('in', __app_compose_extra_files_secret) | list }}

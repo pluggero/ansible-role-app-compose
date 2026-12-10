@@ -7,6 +7,9 @@
 # own compose source file instead.
 app_compose_test_image: "nginx:1.27-alpine"
 
+# Test-fixture-only: unique marker that must never appear in Ansible output.
+app_compose_test_secret_marker: "APPCOMPOSE-SECRET-MARKER-3f9a1c7e"
+
 # --- app_compose_* variables under test ---
 app_compose_app_name: demo-app
 app_compose_source_compose_file: "{{ playbook_dir }}/compose_fixture.yml.j2"
@@ -17,6 +20,18 @@ app_compose_env_vars:
 app_compose_extra_templates:
   - src: "{{ playbook_dir }}/extra_fixture.conf.j2"
     dest: "extra/demo.conf"
+    mode: "0640"
+  - src: "{{ playbook_dir }}/secret_fixture.conf.j2"
+    dest: "secret/app.conf"
+    owner: "65534"
+    mode: "0600"
+    secret: true
+app_compose_extra_files:
+  - src: "{{ playbook_dir }}/static_fixture.conf"
+    dest: "static/rules.conf"
+    mode: "0640"
+  - src: "{{ playbook_dir }}/static_dir/"
+    dest: "static/dir/"
     mode: "0640"
 # "always" would always report changed, failing idempotence.
 app_compose_pull_policy: missing

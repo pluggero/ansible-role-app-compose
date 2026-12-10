@@ -1,0 +1,33 @@
+---
+- name: Reset validation case result ({{ app_compose_verify_case.name }})
+  ansible.builtin.set_fact:
+    app_compose_verify_case_passed: false
+    app_compose_verify_case_msgs: []
+
+- name: Run validation ({{ app_compose_verify_case.name }})
+  block:
+    - name: Include role validation ({{ app_compose_verify_case.name }})
+      ansible.builtin.include_role:
+        name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+        tasks_from: 00_validate
+      vars:
+        app_compose_extra_templates: "{{ app_compose_verify_case.templates }}"
+        app_compose_extra_files: "{{ app_compose_verify_case.files }}"
+
+    - name: Record unexpected pass ({{ app_compose_verify_case.name }})
+      ansible.builtin.set_fact:
+        app_compose_verify_case_passed: true
+  rescue:
+    - name: Record failure messages ({{ app_compose_verify_case.name }})
+      ansible.builtin.set_fact:
+        app_compose_verify_case_msgs: >-
+          {{ ansible_failed_result.results | default([ansible_failed_result])
+             | selectattr('failed', 'defined') | selectattr('failed')
+             | map(attribute='msg') | list }}
+
+- name: Assert validation failed as expected ({{ app_compose_verify_case.name }})
+  ansible.builtin.assert:
+    that:
+      - not app_compose_verify_case_passed
+      - app_compose_verify_case_msgs | select('search', app_compose_verify_case.expected) | list | length > 0
+    fail_msg: "Case '{{ app_compose_verify_case.name }}' did not fail with '{{ app_compose_verify_case.expected }}': {{ app_compose_verify_case_msgs }}"

@@ -15,9 +15,27 @@
     src: "{{ extra_template.src }}"
     dest: "{{ app_compose_dir }}/{{ extra_template.dest }}"
     mode: "{{ extra_template.mode }}"
-  loop: "{{ app_compose_extra_templates }}"
+    owner: "{{ extra_template.owner | default(omit) }}"
+    group: "{{ extra_template.group | default(omit) }}"
+  loop: "{{ __app_compose_extra_templates_plain }}"
   loop_control:
     loop_var: extra_template
     label: "{{ extra_template.dest }}"
   register: app_compose_extra_rendered
+  become: true
+
+- name: Render secret extra config files into deploy directory
+  ansible.builtin.template:
+    src: "{{ extra_template.src }}"
+    dest: "{{ app_compose_dir }}/{{ extra_template.dest }}"
+    mode: "{{ extra_template.mode }}"
+    owner: "{{ extra_template.owner | default(omit) }}"
+    group: "{{ extra_template.group | default(omit) }}"
+  loop: "{{ __app_compose_extra_templates_secret }}"
+  loop_control:
+    loop_var: extra_template
+    label: "{{ extra_template.dest }}"
+  register: app_compose_extra_rendered_secret
+  no_log: true
+  diff: false
   become: true
