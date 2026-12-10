@@ -48,3 +48,39 @@
         that:
           - app_compose_verify_ps.stdout | length > 0
         fail_msg: "Expected the demo-app compose stack to have at least one running service."
+
+    - name: Stat static fixture on the controller
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/static_fixture.conf"
+      register: app_compose_verify_static_src
+      delegate_to: localhost
+
+    - name: Stat copied extra files
+      ansible.builtin.stat:
+        path: "/opt/demo-app/{{ item }}"
+      loop:
+        - static/rules.conf
+        - static/dir/a.txt
+        - static/dir/sub
+        - static/dir/sub/b.txt
+        - secret/app.conf
+      register: app_compose_verify_extra_files
+      become: true
+
+    - name: Assert extra files are copied verbatim with expected ownership and modes
+      vars:
+        app_compose_verify_stats: "{{ app_compose_verify_extra_files.results | items2dict(key_name='item', value_name='stat') }}"
+      ansible.builtin.assert:
+        that:
+          - app_compose_verify_stats['static/rules.conf'].checksum == app_compose_verify_static_src.stat.checksum
+          - app_compose_verify_stats['static/rules.conf'].mode == '0640'
+          - app_compose_verify_stats['static/dir/a.txt'].exists
+          - app_compose_verify_stats['static/dir/sub'].isdir
+          - app_compose_verify_stats['static/dir/sub'].mode == '0750'
+          - app_compose_verify_stats['static/dir/sub/b.txt'].exists
+          - app_compose_verify_stats['secret/app.conf'].uid == 65534
+          - app_compose_verify_stats['secret/app.conf'].mode == '0600'
+        fail_msg: "Extra files are missing, altered, or have unexpected ownership/permissions."
+
+- name: Verify input validation
+  ansible.builtin.import_playbook: verify_validation.yml

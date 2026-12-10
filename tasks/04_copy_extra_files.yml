@@ -1,0 +1,43 @@
+---
+- name: Ensure parent directories for extra files exist
+  ansible.builtin.file:
+    path: "{{ (app_compose_dir ~ '/' ~ extra_file.dest) | dirname }}"
+    state: directory
+    mode: "0750"
+  loop: "{{ app_compose_extra_files }}"
+  loop_control:
+    loop_var: extra_file
+    label: "{{ extra_file.dest }}"
+  become: true
+
+- name: Copy extra static files into deploy directory
+  ansible.builtin.copy:
+    src: "{{ extra_file.src }}"
+    dest: "{{ app_compose_dir }}/{{ extra_file.dest }}"
+    mode: "{{ extra_file.mode }}"
+    directory_mode: "0750"
+    owner: "{{ extra_file.owner | default(omit) }}"
+    group: "{{ extra_file.group | default(omit) }}"
+  loop: "{{ __app_compose_extra_files_plain }}"
+  loop_control:
+    loop_var: extra_file
+    label: "{{ extra_file.dest }}"
+  register: app_compose_extra_copied
+  become: true
+
+- name: Copy secret extra static files into deploy directory
+  ansible.builtin.copy:
+    src: "{{ extra_file.src }}"
+    dest: "{{ app_compose_dir }}/{{ extra_file.dest }}"
+    mode: "{{ extra_file.mode }}"
+    directory_mode: "0750"
+    owner: "{{ extra_file.owner | default(omit) }}"
+    group: "{{ extra_file.group | default(omit) }}"
+  loop: "{{ __app_compose_extra_files_secret }}"
+  loop_control:
+    loop_var: extra_file
+    label: "{{ extra_file.dest }}"
+  register: app_compose_extra_copied_secret
+  no_log: true
+  diff: false
+  become: true

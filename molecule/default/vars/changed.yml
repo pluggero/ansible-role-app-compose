@@ -1,0 +1,9 @@
+---
+# side_effect.yml overrides: changes one static extra file.
+app_compose_extra_files:
+  - src: "{{ playbook_dir }}/static_fixture_changed.conf"
+    dest: "static/rules.conf"
+    mode: "0640"
+  - src: "{{ playbook_dir }}/static_dir/"
+    dest: "static/dir/"
+    mode: "0640"
