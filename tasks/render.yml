@@ -1,0 +1,13 @@
+---
+# Entry point: validate inputs and write all files. Sets app_compose_config_changed.
+- name: Run render phase
+  ansible.builtin.include_tasks: "{{ task_element }}"
+  loop:
+    - 00_validate.yml
+    - 02_directory.yml
+    - 03_render_compose.yml
+    - 04_render_extra_templates.yml
+    - 05_copy_extra_files.yml
+    - 06_env.yml
+  loop_control:
+    loop_var: task_element

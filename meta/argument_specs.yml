@@ -7,40 +7,40 @@ argument_specs:
       community.docker.docker_compose_v2, or roll back .env to the previous
       deploy.
     options:
-      app_compose_app_name:
+      app_compose_app_name: &app_compose_app_name
         type: str
         required: true
         description: >-
           Name of the application being deployed. Used to derive
           app_compose_dir and app_compose_project_name when not overridden.
-      app_compose_source_compose_file:
+      app_compose_source_compose_file: &app_compose_source_compose_file
         type: path
         required: true
         description: >-
           Path to the Docker Compose source file. May be a static compose
           file or a Jinja2 template — it is always rendered with
           ansible.builtin.template into <app_compose_dir>/compose.yml.
-      app_compose_secrets:
+      app_compose_secrets: &app_compose_secrets
         type: dict
         required: true
         no_log: true
         description: >-
           Secret key/value pairs merged into the rendered .env file. Values
           here take precedence over app_compose_env_vars on key collision.
-      app_compose_dir:
+      app_compose_dir: &app_compose_dir
         type: path
         default: "/opt/{{ app_compose_app_name }}"
         description: >-
           Directory on the target host where compose.yml, .env, and any
           extra templates and files are placed, and from which the stack is
           deployed.
-      app_compose_env_vars:
+      app_compose_env_vars: &app_compose_env_vars
         type: dict
         default: {}
         description: >-
           Plain (non-secret) key/value pairs merged into the rendered .env
           file.
-      app_compose_extra_templates:
+      app_compose_extra_templates: &app_compose_extra_templates
         type: list
         elements: dict
         default: []
@@ -77,7 +77,7 @@ argument_specs:
             description: >-
               Hide content from all output (no_log, no diff). Requires a
               mode without "other" access, e.g. "0600".
-      app_compose_extra_files:
+      app_compose_extra_files: &app_compose_extra_files
         type: list
         elements: dict
         default: []
@@ -125,7 +125,7 @@ argument_specs:
             description: >-
               Hide content from all output (no_log, no diff). Requires a
               mode without "other" access, e.g. "0600".
-      app_compose_rollback:
+      app_compose_rollback: &app_compose_rollback
         type: bool
         default: false
         description: >-
@@ -133,7 +133,7 @@ argument_specs:
           instead of rendering a new one. Fails clearly if no previous
           .env exists. Running with this set twice in a row toggles between
           the two most recent .env configs.
-      app_compose_pull_policy:
+      app_compose_pull_policy: &app_compose_pull_policy
         type: str
         default: always
         choices:
@@ -142,13 +142,57 @@ argument_specs:
           - never
           - build
         description: Image pull policy passed to community.docker.docker_compose_v2.
-      app_compose_wait_timeout:
+      app_compose_wait_timeout: &app_compose_wait_timeout
         type: int
         default: 120
         description: >-
           Seconds to wait for the stack to report healthy before
           community.docker.docker_compose_v2 fails the task.
-      app_compose_project_name:
+      app_compose_project_name: &app_compose_project_name
         type: str
         default: "{{ app_compose_app_name }}"
         description: Compose project name passed to community.docker.docker_compose_v2.
+      app_compose_recreate: &app_compose_recreate
+        type: str
+        choices:
+          - auto
+          - always
+          - never
+        description: >-
+          Passed to community.docker.docker_compose_v2's recreate. When
+          undefined: always if app_compose_config_changed, else auto.
+
+  render:
+    short_description: >-
+      Validate inputs and render compose.yml, .env and extra items into
+      app_compose_dir, without deploying.
+    description:
+      - >-
+        Sets the fact app_compose_config_changed (bool): true if any rendered
+        file changed on this host or app_compose_rollback is set. Use it to
+        decide app_compose_recreate for a later deploy.
+    options:
+      app_compose_app_name: *app_compose_app_name
+      app_compose_source_compose_file: *app_compose_source_compose_file
+      app_compose_secrets: *app_compose_secrets
+      app_compose_dir: *app_compose_dir
+      app_compose_env_vars: *app_compose_env_vars
+      app_compose_extra_templates: *app_compose_extra_templates
+      app_compose_extra_files: *app_compose_extra_files
+      app_compose_rollback: *app_compose_rollback
+
+  deploy:
+    short_description: >-
+      Check Docker and deploy the stack rendered in app_compose_dir with
+      community.docker.docker_compose_v2.
+    description:
+      - >-
+        Needs app_compose_config_changed from a prior render on this host in
+        the same play, or app_compose_recreate; fails otherwise.
+    options:
+      app_compose_app_name: *app_compose_app_name
+      app_compose_dir: *app_compose_dir
+      app_compose_project_name: *app_compose_project_name
+      app_compose_pull_policy: *app_compose_pull_policy
+      app_compose_wait_timeout: *app_compose_wait_timeout
+      app_compose_recreate: *app_compose_recreate

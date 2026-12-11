@@ -1,0 +1,4 @@
+---
+# side_effect_entry_points.yml overrides: changes .env, so compose itself would recreate on auto.
+app_compose_env_vars:
+  DEMO_MODE: "molecule-test-changed"

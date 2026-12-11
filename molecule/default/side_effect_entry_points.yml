@@ -1,0 +1,100 @@
+---
+# Must run first in side_effect: app_compose_config_changed is still undefined.
+- name: Verify render and deploy entry points
+  hosts: all
+  gather_facts: false
+
+  vars_files:
+    - ../../vars/molecule.yml
+
+  vars:
+    ansible_user: ansible
+    ansible_password: ansible
+    ansible_become_password: ansible
+    app_compose_test_role: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+
+  tasks:
+    - name: Deploy without render or app_compose_recreate
+      block:
+        - name: Include deploy entry point without a recreate decision
+          ansible.builtin.include_role:
+            name: "{{ app_compose_test_role }}"
+            tasks_from: deploy
+
+        - name: Fail on unexpected pass
+          ansible.builtin.fail:
+            msg: "deploy without render and without app_compose_recreate did not fail."
+      rescue:
+        - name: Assert deploy failed with the expected message
+          ansible.builtin.assert:
+            that: "ansible_failed_result.msg is search('run tasks_from: render')"
+            fail_msg: "Unexpected failure: {{ ansible_failed_result.msg }}"
+
+    - name: Get container ID before forced recreate
+      ansible.builtin.command: docker compose -p demo-app ps -q
+      register: app_compose_test_before_always
+      changed_when: false
+      become: true
+
+    - name: Include render entry point without changes
+      ansible.builtin.include_role:
+        name: "{{ app_compose_test_role }}"
+        tasks_from: render
+
+    - name: Include deploy entry point with recreate always
+      ansible.builtin.include_role:
+        name: "{{ app_compose_test_role }}"
+        tasks_from: deploy
+      vars:
+        app_compose_recreate: always
+
+    - name: Get container ID after forced recreate
+      ansible.builtin.command: docker compose -p demo-app ps -q
+      register: app_compose_test_after_always
+      changed_when: false
+      become: true
+
+    - name: Assert recreate always recreated without re-rendering
+      ansible.builtin.assert:
+        that:
+          - not app_compose_config_changed | bool
+          - app_compose_test_after_always.stdout | length > 0
+          - app_compose_test_after_always.stdout != app_compose_test_before_always.stdout
+        fail_msg: "render changed config, or recreate always did not recreate the stack."
+
+    - name: Load changed env vars
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/vars/changed_env.yml"
+
+    - name: Include render entry point with changed env
+      ansible.builtin.include_role:
+        name: "{{ app_compose_test_role }}"
+        tasks_from: render
+
+    - name: Include deploy entry point with recreate never
+      ansible.builtin.include_role:
+        name: "{{ app_compose_test_role }}"
+        tasks_from: deploy
+      vars:
+        app_compose_recreate: never
+
+    - name: Get container ID after recreate never
+      ansible.builtin.command: docker compose -p demo-app ps -q
+      register: app_compose_test_after_never
+      changed_when: false
+      become: true
+
+    - name: Assert recreate never kept the container despite changed config
+      ansible.builtin.assert:
+        that:
+          - app_compose_config_changed | bool
+          - app_compose_test_after_never.stdout == app_compose_test_after_always.stdout
+        fail_msg: "render did not detect the change, or recreate never recreated the stack."
+
+    - name: Restore original vars
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../vars/molecule.yml"
+
+    - name: Restore original state
+      ansible.builtin.include_role:
+        name: "{{ app_compose_test_role }}"

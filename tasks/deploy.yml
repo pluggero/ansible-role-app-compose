@@ -1,0 +1,9 @@
+---
+# Entry point: check Docker and deploy the rendered stack.
+- name: Run deploy phase
+  ansible.builtin.include_tasks: "{{ task_element }}"
+  loop:
+    - 01_check_docker.yml
+    - 07_deploy.yml
+  loop_control:
+    loop_var: task_element
