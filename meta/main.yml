@@ -1,6 +1,5 @@
 ---
-dependencies:
-  - role: pluggero.docker
+dependencies: []
 
 galaxy_info:
   role_name: app_compose
