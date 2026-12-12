@@ -3,6 +3,7 @@
 # app_compose_source_compose_file: ""    # required, no default — path to a compose file or Jinja2 template
 # app_compose_secrets:                   # required, no default — dict of secret KEY: value pairs
 #   DB_PASSWORD: "{{ vault_app_compose_myapp_db_password }}"
+# app_compose_recreate: auto             # optional, no default — auto|always|never; undefined derives it from app_compose_config_changed
 
 app_compose_dir: "/opt/{{ app_compose_app_name }}"
 app_compose_env_vars: {}

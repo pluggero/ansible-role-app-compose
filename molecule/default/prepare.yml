@@ -28,7 +28,7 @@
     - name: Ensure deploy directory exists (warm-up)
       ansible.builtin.include_role:
         name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
-        tasks_from: 01_directory
+        tasks_from: 02_directory
 
     - name: Seed .env/.env.previous so the idempotence check starts from stable state
       ansible.builtin.include_role:

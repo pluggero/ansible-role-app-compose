@@ -1,0 +1,44 @@
+---
+# Checks only; Docker is installed and configured by the caller.
+- name: Check Docker on the target host
+  become: true
+  check_mode: false
+  block:
+    - name: Get Docker Compose CLI version
+      ansible.builtin.command: docker compose version --short
+      register: app_compose_compose_version
+      changed_when: false
+      failed_when: false
+
+    - name: Assert Docker Compose CLI is available
+      ansible.builtin.assert:
+        that: app_compose_compose_version.rc == 0
+        fail_msg: >-
+          Docker Compose v2 CLI not available:
+          {{ ((app_compose_compose_version.stderr | default('')) or (app_compose_compose_version.msg | default(''))).splitlines() | first | default('') }}.
+          See README Requirements.
+        quiet: true
+
+    - name: Assert Docker Compose CLI is recent enough
+      vars:
+        app_compose_found_compose_version: "{{ app_compose_compose_version.stdout | trim | regex_replace('^v', '') }}"
+      ansible.builtin.assert:
+        that: app_compose_found_compose_version is ansible.builtin.version(__app_compose_min_compose_version, '>=')
+        fail_msg: >-
+          Docker Compose {{ app_compose_found_compose_version }} is older than the required
+          {{ __app_compose_min_compose_version }}. See README Requirements.
+        quiet: true
+
+    # Output is never shown; only rc is used.
+    - name: Check Docker daemon is reachable
+      ansible.builtin.command: docker info
+      register: app_compose_docker_info
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Assert Docker daemon is reachable
+      ansible.builtin.assert:
+        that: app_compose_docker_info.rc == 0
+        fail_msg: "Docker daemon not reachable (docker info failed). See README Requirements."
+        quiet: true

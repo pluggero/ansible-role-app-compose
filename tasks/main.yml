@@ -1,8 +1,9 @@
 ---
+# Entry points are excluded. New numbered files must also be listed in render.yml or deploy.yml.
 - name: Add and run all plays
   ansible.builtin.include_tasks: "{{ task_element }}"
   with_items: "{{ lookup('ansible.builtin.fileglob', 'tasks/*.yml').split(',')
-    | reject('search', 'main.yml')
+    | reject('search', '/(main|render|deploy)[.]yml$')
     | reject('search', 'noauto_*')
     | sort }}"
   loop_control:

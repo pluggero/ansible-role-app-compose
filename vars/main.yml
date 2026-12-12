@@ -1,6 +1,9 @@
 ---
 # Role-internal, derived from the public variables.
 
+# community.docker.docker_compose_v2 requires Compose CLI 2.18.0 or later.
+__app_compose_min_compose_version: "2.18.0"
+
 __app_compose_reserved_dests:
   - compose.yml
   - .env

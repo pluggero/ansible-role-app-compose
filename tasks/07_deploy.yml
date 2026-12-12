@@ -1,0 +1,25 @@
+---
+- name: Assert a recreate decision is available
+  ansible.builtin.assert:
+    that: app_compose_config_changed is defined or app_compose_recreate is defined
+    fail_msg: >-
+      app_compose_config_changed is undefined: run tasks_from: render on this
+      host earlier in the play, or set app_compose_recreate.
+    quiet: true
+
+- name: Deploy compose stack
+  vars:
+    # Inline if: default() would evaluate the undefined fact eagerly.
+    app_compose_effective_recreate: >-
+      {{ app_compose_recreate if app_compose_recreate is defined
+         else ('always' if app_compose_config_changed else 'auto') }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_compose_dir }}"
+    project_name: "{{ app_compose_project_name }}"
+    pull: "{{ app_compose_pull_policy }}"
+    remove_orphans: true
+    recreate: "{{ app_compose_effective_recreate }}"
+    wait: true
+    wait_timeout: "{{ app_compose_wait_timeout }}"
+  become: true
+  when: not (ansible_check_mode and app_compose_config_changed | default(false))

@@ -18,10 +18,7 @@ variables.
 
 **On the target host:**
 
-- Docker Engine and the Docker Compose v2 CLI plugin must already be
-  installed and usable. This role deliberately does not install Docker
-  itself — that is the caller's responsibility (or another role's), keeping
-  `app_compose` focused on rendering + deploying.
+- Docker Engine and Docker Compose CLI >= 2.18.0, installed by the caller. The role checks but never installs them.
 
 ## Role Variables
 
@@ -51,6 +48,9 @@ Available variables are listed below, along with default values (see
 | `app_compose_pull_policy` | `always` | One of `always`, `missing`, `never`, `build`. Passed to `docker_compose_v2`'s `pull`. |
 | `app_compose_wait_timeout` | `120` | Seconds to wait for the stack to report healthy. |
 | `app_compose_project_name` | `{{ app_compose_app_name }}` | Compose project name passed to `docker_compose_v2`. |
+| `app_compose_recreate` | undefined | `auto`, `always` or `never`, passed to `docker_compose_v2`'s `recreate`. Undefined: `always` if config changed, else `auto`. |
+
+Entry points: `render` writes files and sets `app_compose_config_changed`; `deploy` deploys; `main` runs both.
 
 ### Vault Variables
 
@@ -122,6 +122,29 @@ app_compose_extra_files:
 ```
 
 Environment-sourced secrets don't work here: Compose rejects them for `read_only` services.
+
+Multi-host app deployed as a unit:
+
+```yaml
+- hosts: cluster
+  vars:
+    app_compose_app_name: myapp
+    app_compose_source_compose_file: files/myapp/compose.yml.j2
+    app_compose_secrets: "{{ vault_myapp_secrets }}"
+  tasks:
+    - ansible.builtin.include_role:
+        name: pluggero.app_compose
+        tasks_from: render
+
+    - ansible.builtin.set_fact:
+        myapp_any_changed: "{{ ansible_play_hosts | map('extract', hostvars, 'app_compose_config_changed') | select | list | length > 0 }}"
+
+    - ansible.builtin.include_role:
+        name: pluggero.app_compose
+        tasks_from: deploy
+      vars:
+        app_compose_recreate: "{{ 'always' if myapp_any_changed else 'auto' }}"
+```
 
 ## Security
 

@@ -1,4 +1,7 @@
 ---
+- name: Verify entry points
+  ansible.builtin.import_playbook: side_effect_entry_points.yml
+
 - name: Record converged state
   hosts: all
   gather_facts: false
